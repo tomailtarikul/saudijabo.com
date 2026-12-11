@@ -79,6 +79,7 @@ const IMGS={
   crowd:{src:'../images/mahfil_crowd.jpg',w:1080,h:716},
   arifur:{src:'../images/khaja_arifur_rahman_taheri.jpg',w:1080,h:1440},
   pirzada:{src:'../images/pirzada_golam_newaz.jpg',w:960,h:649},
+  tarikul:{src:'../images/tarikul.jpg',w:1606,h:1596},
 };
 const pending=[];
 function setSrc(img,src){if(img._src!==src){img._src=src;img.src=src;pending.push(img.decode().catch(()=>{}))}}
@@ -398,18 +399,35 @@ const M=o=>add(Media(o)), T=o=>add(Text(o)), G=o=>add(MG(o)), PH=o=>add(Photo(o)
 const BRAND='আজিমুশ্বান নূরানী মাহফিল';
 const VM=window.VOMAP, GAP=0.55;
 function mp(n,t){const bp=VM[n].bp;if(t<=bp[0][0])return bp[0][1];for(let i=1;i<bp.length;i++){const[a,A2]=bp[i-1],[b,B]=bp[i];if(t<=b)return b===a?B:A2+(t-a)*(B-A2)/(b-a)}return VM[n].dur}
-const S={};S[1]=4.0;for(let n=2;n<=6;n++)S[n]=S[n-1]+VM[n-1].dur+GAP;
-const S7A=S[6]+VM[6].dur+GAP, s7cut=mp(7,8.6), S7B=S7A+12.3, S7END=S7B+VM[7].dur-s7cut;
-S[8]=S7END+GAP;S[9]=S[8]+VM[8].dur+GAP;const POSTER=S[9]+VM[9].dur+0.7, END=POSTER+6;
+const BIS=0.25, HS=BIS+2.1;                     // Bismillah voice, then the hook line
+const S={};S[1]=HS+VM.hook.dur+0.6;for(let n=2;n<=6;n++)S[n]=S[n-1]+VM[n-1].dur+GAP;
+const S7A=S[6]+VM[6].dur+GAP, s7cut=mp(7,8.6), GS=S7A+0.2+s7cut+0.35, S7B=GS+VM.guests.dur+GAP, S7END=S7B+VM[7].dur-s7cut;
+const VG=t=>GS+mp('guests',t), VH=t=>HS+mp('hook',t);
+S[8]=S7END+GAP;S[9]=S[8]+VM[8].dur+GAP;const POSTER=S[9]+VM[9].dur+1.4, END=POSTER+6;
 const V=(n,t)=>S[n]+mp(n,t), V7B=t=>S7B+mp(7,t)-s7cut;
 const dl=(n,t0,t)=>mp(n,t)-mp(n,t0);           // delay between two words of one take
-const WH=[0.6];
+const WH=[];
+
+// ===== হুক (ফেসবুকে প্রথম কয়েক সেকেন্ডেই দর্শকের নজর কাড়তে)
+M({img:'crowd',in:0,out:VH(0.7),fi:.001,grade:'warm',kb:[1.25,1.1,50,45,50,50],fitV:'cover'});
+T({in:0,out:VH(0.6),y:40,dur:.6,lines:[{h:'بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',cls:'arabic gold',size:PORT?92:118,anim:'zoom'}],cls:'sh'});
+T({in:0,out:VH(0.6),y:PORT?86:85,dur:.4,drift:0,lines:[{h:'<span class="pill green">বিশেষ দাওয়াত ✦ ১৪ ও ১৫ জানুয়ারি ২০২৭</span>',cls:'hind6',size:PORT?40:44}],cls:'sh'});
+M({img:'pir4',in:VH(0.6),out:VH(4.7),fi:.25,grade:'dim',kb:[1.12,1.0,56,22,56,22],posH:'55% 22%'});
+T({in:VH(0.72)-0.1,out:VH(4.6),y:PORT?70:72,cls:'sh',lines:[
+  {h:'আসছে',cls:'hind6 cream',size:PORT?44:48,d:0},
+  {h:'৭৬<span style="font-size:.5em">তম</span> '+BRAND,cls:'serif9 gold',size:PORT?74:100,anim:'zoom',d:dl('hook',0.08,0.72)}]});
+M({clip:'c3',src:[0.8,4.6],in:VH(4.55),out:VH(8.45),fi:.25,grade:'golden',kb:[1.36,1.46,17,32,19,34],fitV:'cover',posV:'28% 50%'});
+T({in:VH(4.64)-0.1,out:VH(8.3),y:PORT?72:74,cls:'sh',lines:[
+  {h:'<span class="pill blue">১৪ ও ১৫ জানুয়ারি ২০২৭ ইং</span>',cls:'hind',size:PORT?50:60,d:0},
+  {h:'<span class="pill red">এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর</span>',cls:'hind',size:PORT?38:48,mt:14,lh:1.6,d:dl('hook',4.64,6.0)}]});
+G({kind:'pattern',in:VH(8.3),out:S[1]+0.4,fi:.3,fo:.6});
+T({in:VH(8.38)-0.1,out:S[1]+0.2,y:48,cls:'sh',lines:[
+  {h:'পুরো ভিডিওটি দেখুন',cls:'serif9 white',size:PORT?70:84,anim:'zoom',d:0},
+  {h:'<span class="pill green">আপনার জন্য রয়েছে বিশেষ দাওয়াত</span>',cls:'hind6',size:PORT?42:50,mt:20,d:dl('hook',8.38,10.72)}]});
+WH.push(VH(0.6)-0.3,VH(4.55)-0.3,VH(8.3)-0.3);
 
 // ===== দৃশ্য ১: আধ্যাত্মিক সূচনা
-G({kind:'pattern',in:0,out:4.8,fi:1.0,fo:1.0,lanterns:false});
-T({in:0.5,out:4.4,y:43,lines:[{h:'بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',cls:'arabic gold',size:PORT?92:118,anim:'zoom'}],cls:'sh'});
-T({in:1.4,out:4.4,y:60,yV:58,lines:[{h:'বিসমিল্লাহির রাহমানির রাহিম',cls:'serif cream',size:44}],cls:'sh'});
-M({clip:'c3',src:[0,4.8],in:3.8,out:V(1,13.4),fi:1.2,grade:'golden',kb:[1.36,1.46,17,32,19,34],fitV:'cover',posV:'28% 50%',kbV:[1.0,1.08,30,50,30,50]});
+M({clip:'c3',src:[0,4.8],in:S[1]-0.4,out:V(1,13.4),fi:1.2,grade:'golden',kb:[1.36,1.46,17,32,19,34],fitV:'cover',posV:'28% 50%',kbV:[1.0,1.08,30,50,30,50]});
 T({in:V(1,0.08),out:V(1,12.9),x:6,xV:6,y:74,yV:72,align:'left',w:70,cls:'sh',lines:[
   {h:'একটি আধ্যাত্মিক ঐতিহ্য...',cls:'serif white',size:54,d:0},
   {h:'একটি দ্বীনি খেদমতের ইতিহাস...',cls:'serif white',size:54,d:dl(1,0.08,7.76)},
@@ -480,14 +498,15 @@ const guest=(a,b,label,pre,name,sub,photo)=>{
     {h:name,cls:'serif9 gold',size:PORT?56:66,mt:pre?0:16,lh:1.3},
     ...(sub?[{h:sub,cls:'hind6 cream',size:PORT?30:32,mt:10}]:[])]});
 };
-const g0=S7A+0.1;
-guest(g0,g0+3.5,'সভাপতিত্ব করিবেন','রাহনুমায়ে শরিয়ত, পীরে তরিকত','আলহাজ্ব হযরত মাওঃ আবু নছর মোঃ গোলাম গাউছ আলকাদেরী, আশরাফী (মু.জি.আ.)','গদিনশীন পীর সাহেব, এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর',
-  {imgs:[{k:'pir1',size:'auto 260%',pos:'54% 27%',in:g0,out:g0+1.9},{k:'pir4',size:'auto 320%',pos:'59% 9%',in:g0+1.5,out:g0+3.5}]});
-guest(g0+3.5,g0+6.4,'প্রধান অতিথি','','ড. আ.ন.ম এহসানুল হক মিলন','মাননীয় মন্ত্রী, শিক্ষা এবং প্রাথমিক ও গণশিক্ষা মন্ত্রণালয়, গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',null);
-guest(g0+6.4,g0+9.3,'উদ্বোধক','','পীরে তরিকত আল্লামা খাজা আরিফুর রহমান তাহেরী, নক্সেবন্দী (মু.জি.আ.)','',
-  {imgs:[{k:'arifur',size:'auto 280%',pos:'10% 39%',in:g0+6.4,out:g0+9.3}]});
-guest(g0+9.3,S7B+0.1,'আরজগুজার','','পীরজাদা শাহ্ মোঃ গোলাম নেওয়াজ আলকাদেরী আশরাফী','এম.ফিল. গবেষক, ঢাকা বিশ্ববিদ্যালয়; শাহজাদা, এনায়েতপুর দরবার শরীফ',
-  {imgs:[{k:'pirzada',size:'auto 190%',pos:'48% 18%',in:g0+9.3,out:S7B+0.1}]});
+T({in:S7A+0.1,out:GS-0.05,fo:.4,y:50,cls:'sh',lines:[{h:'এই মহতী মাহফিলে উপস্থিত থাকবেন',cls:'hind6 cream',size:PORT?40:44,d:0},{h:'দেশের বিশিষ্ট আলেম-ওলামা, পীর-মাশায়েখ<br>ও সম্মানিত অতিথিবৃন্দ',cls:'serif9 gold',size:PORT?56:68,mt:10,d:dl(7,0.1,3.0)}]});
+const g0=VG(0.1),g1=VG(10.6),g2=VG(18.25),g3=VG(26.2);
+guest(g0,g1,'সভাপতিত্ব করিবেন','রাহনুমায়ে শরিয়ত, পীরে তরিকত','আলহাজ্ব হযরত মাওঃ আবু নছর মোঃ গোলাম গাউছ আলকাদেরী, আশরাফী (মু.জি.আ.)','গদিনশীন পীর সাহেব, এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর',
+  {imgs:[{k:'pir1',size:'auto 260%',pos:'54% 27%',in:g0,out:(g0+g1)/2+0.3},{k:'pir4',size:'auto 320%',pos:'59% 9%',in:(g0+g1)/2-0.3,out:g1}]});
+guest(g1,g2,'প্রধান অতিথি','','ড. আ.ন.ম এহসানুল হক মিলন','মাননীয় মন্ত্রী, শিক্ষা এবং প্রাথমিক ও গণশিক্ষা মন্ত্রণালয়, গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',null);
+guest(g2,g3,'উদ্বোধক','','পীরে তরিকত আল্লামা খাজা আরিফুর রহমান তাহেরী, নক্সেবন্দী (মু.জি.আ.)','',
+  {imgs:[{k:'arifur',size:'auto 280%',pos:'10% 39%',in:g2,out:g3}]});
+guest(g3,S7B+0.1,'আরজগুজার','','পীরজাদা শাহ্ মোঃ গোলাম নেওয়াজ আলকাদেরী আশরাফী','এম.ফিল. গবেষক, ঢাকা বিশ্ববিদ্যালয়; শাহজাদা, এনায়েতপুর দরবার শরীফ',
+  {imgs:[{k:'pirzada',size:'auto 190%',pos:'48% 18%',in:g3,out:S7B+0.1}]});
 M({clip:'c1',src:[1.0,4.0],in:S7B-0.2,out:V7B(15.0),fi:.6,grade:'dim',kb:[1.0,1.06,50,40,50,40]});
 T({in:V7B(9.78)-0.2,out:V7B(14.9),y:PORT?70:72,cls:'sh',lines:[{h:'<span class="pill green">বিশেষ আয়োজন</span>',cls:'hind6',size:40,d:0},{h:'হাফেজিয়া মাদ্রাসার হাফেজ ছাত্রদের<br>পাগড়ি প্রদান',cls:'serif9 gold',size:PORT?56:68,mt:14,d:dl(7,9.78,11.3)}]});
 M({img:'pir4',in:V7B(14.8),out:S[8]+0.6,fi:.7,grade:'warm',kb:[1.0,1.1,56,22,56,22],posH:'55% 22%'});
@@ -515,7 +534,8 @@ T({in:INVITE_IN,out:S[9]-0.05,fo:.4,y:PORT?50:49,cls:'sh',stagger:.3,lines:[
 WH.push(INVITE_IN-0.4);
 
 // ===== দৃশ্য ৯: ব্যক্তিগত দাওয়াত, তারপর পোস্টার
-T({in:S[9]-0.05,out:POSTER+0.2,x:50,y:50,w:90,cls:'sh',fo:.5,lines:[
+PH({in:S[9]-0.1,out:POSTER+0.2,fi:.5,fo:.5,x:30,y:50,xV:50,yV:30,r:250,rV:230,imgs:[{k:'tarikul',size:'auto 210%',pos:'50% 30%',in:S[9]-0.1,out:POSTER+0.2}]});
+T({in:S[9]-0.05,out:POSTER+0.2,x:PORT?50:66,y:PORT?66:50,w:PORT?90:60,cls:'sh',fo:.5,lines:[
   {h:'আমি তরিকুল ইসলাম<br>এ মাহফিলে থাকছি,',cls:'serif9 white',size:PORT?64:72,d:0},
   {h:'আপনারা থাকছেন তো?',cls:'serif9 gold',size:PORT?78:92,anim:'zoom',mt:10,d:dl(9,0.08,2.88)}]});
 M({img:'poster',in:POSTER,out:END,fi:.7,fo:1.0,grade:'warm',kb:[1.0,1.025,50,50,50,50]});
@@ -530,7 +550,7 @@ T({in:999,out:1001,y:PORT?60:56,dur:.001,fo:.001,drift:0,cls:'sh',stagger:0,line
   {h:'<span class="pill blue">১৪ ও ১৫ জানুয়ারি ২০২৭</span>',cls:'hind',size:PORT?54:60,mt:12},
   {h:'<span class="pill red">এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর</span>',cls:'hind',size:PORT?40:48,mt:14,lh:1.6}]});
 
-window.TIMING={S,S7A,S7B,s7cut,POSTER,END,WH,vodur:Object.fromEntries(Object.entries(VM).map(([k,v])=>[k,v.dur]))};
+window.TIMING={S,S7A,S7B,s7cut,BIS,HS,GS,POSTER,END,WH,vodur:Object.fromEntries(Object.entries(VM).map(([k,v])=>[k,v.dur]))};
 el('div','vig',stage);
 window.END=END;window.INVITE_T=INVITE_IN+4.5;
 window.renderAt=async t=>{pending.length=0;for(const l of A)l.update(t);await Promise.all(pending);};

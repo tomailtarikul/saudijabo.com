@@ -6,7 +6,9 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 T=json.load(open('out/timing.json'));END=T['END'];S=T['S']
 pieces=[]  # (file, trim_start, trim_end, at)
 for n in [1,2,3,4,5,6,8,9]: pieces.append((f'vo2/s{n}.wav',None,None,S[str(n)]))
-pieces.append(('vo2/s0.wav',None,None,1.5))  # Bismillah, with the opening title
+pieces.append(('vo2/s0.wav',None,None,T['BIS']))  # Bismillah
+pieces.append(('vo2/hook.wav',None,None,T['HS']))  # opening hook line
+pieces.append(('vo2/guests.wav',None,None,T['GS']))  # guest names
 pieces.append(('vo2/s7.wav',0,T['s7cut'],T['S7A']+0.2))
 pieces.append(('vo2/s7.wav',T['s7cut'],None,T['S7B']))
 args=[];fc='';labs=''
