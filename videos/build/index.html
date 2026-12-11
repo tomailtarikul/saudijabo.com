@@ -76,6 +76,7 @@ const IMGS={
   pir3:{src:'../images/pir_03_night_madrasa.jpg',w:1524,h:2032},
   pir4:{src:'../images/pir_04_stage_chair.jpg',w:1535,h:1536},
   crowd:{src:'../images/mahfil_crowd.jpg',w:1080,h:716},
+  arifur:{src:'../images/khaja_arifur_rahman_taheri.jpg',w:1080,h:1440},
   pirzada:{src:'../images/pirzada_golam_newaz.jpg',w:960,h:649},
 };
 const pending=[];
@@ -348,7 +349,8 @@ const guest=(a,b,label,pre,name,sub,photo)=>{
 guest(150.6,157.4,'সভাপতিত্ব করিবেন','রাহনুমায়ে শরিয়ত, পীরে তরিকত','আলহাজ্ব হযরত মাওঃ আবু নছর মোঃ গোলাম গাউছ আলকাদেরী, আশরাফী (মু.জি.আ.)','গদিনশীন পীর সাহেব, এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর',
   {imgs:[{k:'pir1',size:'auto 260%',pos:'54% 27%',in:150.6,out:154.3},{k:'pir4',size:'auto 320%',pos:'59% 9%',in:153.7,out:157.4}]});
 guest(157.6,162.6,'প্রধান অতিথি','','ড. আ.ন.ম এহসানুল হক মিলন','মাননীয় মন্ত্রী, শিক্ষা এবং প্রাথমিক ও গণশিক্ষা মন্ত্রণালয়, গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',null);
-guest(162.8,167.8,'উদ্বোধক','','পীরে তরিকত আল্লামা খাজা আরিফুর রহমান তাহেরী, নক্সেবন্দী (মু.জি.আ.)','',null);
+guest(162.8,167.8,'উদ্বোধক','','পীরে তরিকত আল্লামা খাজা আরিফুর রহমান তাহেরী, নক্সেবন্দী (মু.জি.আ.)','',
+  {imgs:[{k:'arifur',size:'auto 280%',pos:'10% 39%',in:162.8,out:167.8}]});
 guest(168.0,173.0,'আরজগুজার','','পীরজাদা শাহ্ মোঃ গোলাম নেওয়াজ আলকাদেরী আশরাফী','এম.ফিল. গবেষক, ঢাকা বিশ্ববিদ্যালয়; শাহজাদা, এনায়েতপুর দরবার শরীফ',
   {imgs:[{k:'pirzada',size:'auto 190%',pos:'48% 18%',in:168.0,out:173.0}]});
 T({in:173.2,out:176.8,y:50,cls:'sh',stagger:.4,lines:[{h:'এছাড়াও উপস্থিত থাকবেন',cls:'hind6 cream',size:40},{h:'দেশবরেণ্য ওলামায়ে কেরাম, পীর-মাশায়েখ<br>ও বিশিষ্ট ব্যক্তিবর্গ',cls:'serif9 gold',size:PORT?56:66,mt:8}]});
@@ -385,7 +387,7 @@ const END=256;
 
 // thumbnail (render at t=1000)
 G({kind:'pattern',in:999,out:1001,fi:.001,fo:.001,lanterns:true});
-M({clip:'c3',from:2.4,speed:0,in:999,out:1001,fi:.001,fo:.001,grade:'golden',kb:[1.4,1.4,17,32,17,32],fitV:'cover',posV:'28% 50%'});
+M({clip:'c3',from:2.4,speed:0,in:999,out:1001,fi:.001,fo:.001,grade:'golden',kb:[1.55,1.55,16,22,16,22],fitV:'cover',posV:'28% 50%'});
 T({in:999,out:1001,y:PORT?60:56,dur:.001,fo:.001,drift:0,cls:'sh',stagger:0,lines:[
   {h:'৭৬তম',cls:'serif9 gold',size:PORT?110:120},
   {h:BRAND,cls:'serif9 gold',size:PORT?86:104},
