@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<title>Mahfil 76 renderer</title>
+<style>
+@font-face{font-family:Hind;src:url(fonts/HindSiliguri-Regular.ttf);font-weight:400}
+@font-face{font-family:Hind;src:url(fonts/HindSiliguri-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Hind;src:url(fonts/HindSiliguri-Bold.ttf);font-weight:700}
+@font-face{font-family:NSerif;src:url(fonts/NotoSerifBengali.ttf);font-weight:100 900}
+@font-face{font-family:Amiri;src:url(fonts/Amiri-Bold.ttf);font-weight:700}
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:#000}
+.layer{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;overflow:hidden}
+.media img{position:absolute;display:block}
+.media .bg{left:-6%;top:-6%;width:112%;height:112%;object-fit:cover}
+.media .box{position:absolute;overflow:hidden}
+.media .box.framed{box-shadow:0 0 calc(var(--u)*60) rgba(0,0,0,.8);outline:calc(var(--u)*2) solid rgba(232,192,99,.55)}
+.media .fg{left:0;top:0;width:100%;height:100%;object-fit:cover}
+.grade{position:absolute;inset:0;pointer-events:none}
+.grade.golden{background:radial-gradient(circle at 30% 15%,rgba(255,196,96,.35),rgba(255,170,60,.06) 55%,rgba(0,0,0,0) 75%);mix-blend-mode:soft-light}
+.grade.warm{background:linear-gradient(180deg,rgba(255,190,100,.18),rgba(0,0,0,0) 60%);mix-blend-mode:soft-light}
+.grade.night{background:linear-gradient(180deg,rgba(40,70,170,.6),rgba(10,20,70,.65));mix-blend-mode:multiply}
+.grade.dim{background:rgba(0,0,0,.35)}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%);z-index:900}
+.txt{overflow:visible;opacity:1}
+.txt .pos{position:absolute;transform:translate(-50%,-50%);text-align:center}
+.txt .ln{display:block;opacity:0;will-change:transform,opacity,filter}
+.sh{filter:drop-shadow(0 calc(var(--u)*3) calc(var(--u)*6) rgba(0,0,0,.9)) drop-shadow(0 0 calc(var(--u)*22) rgba(0,0,0,.7))}
+.gold{background:linear-gradient(180deg,#fff7da 0%,#f5d77f 38%,#cf9a33 68%,#f7df93 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.white{color:#fffaf0}
+.cream{color:#f6e7c1}
+.serif{font-family:NSerif;font-weight:700}
+.serif9{font-family:NSerif;font-weight:900}
+.hind{font-family:Hind;font-weight:700}
+.hind6{font-family:Hind;font-weight:600}
+.arabic{font-family:Amiri;font-weight:700;direction:rtl}
+.orn{display:block;margin:calc(var(--u)*14) auto;width:calc(var(--u)*420);height:calc(var(--u)*14);position:relative}
+.orn:before{content:"";position:absolute;left:0;right:0;top:50%;height:calc(var(--u)*2);background:linear-gradient(90deg,rgba(232,192,99,0),#e8c063 30%,#e8c063 70%,rgba(232,192,99,0))}
+.orn:after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--u)*12);height:calc(var(--u)*12);background:#f3d27a;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 calc(var(--u)*10) #f3d27a}
+.panel{background:linear-gradient(180deg,rgba(4,40,29,.82),rgba(2,22,16,.86));border:calc(var(--u)*2) solid rgba(232,192,99,.75);border-radius:calc(var(--u)*18);padding:calc(var(--u)*26) calc(var(--u)*56);box-shadow:0 calc(var(--u)*10) calc(var(--u)*40) rgba(0,0,0,.55)}
+.pill{display:inline-block;padding:calc(var(--u)*6) calc(var(--u)*36);border-radius:999px}
+.pill.green{background:linear-gradient(180deg,#137a52,#0a4d33);border:calc(var(--u)*2) solid #e8c063;color:#fff7da}
+.pill.red{background:linear-gradient(180deg,#e5313b,#b3141e);color:#fff;border:calc(var(--u)*3) solid #f6dc8c}
+.pill.blue{background:linear-gradient(180deg,#2c3e9c,#1b2770);color:#fff;border:calc(var(--u)*3) solid #f6dc8c}
+.photo{border-radius:50%;border:calc(var(--u)*6) solid #e8c063;box-shadow:0 0 0 calc(var(--u)*3) #0a4d33,0 0 calc(var(--u)*50) rgba(243,210,122,.45);background-repeat:no-repeat;position:absolute}
+.lower{display:flex;align-items:center;gap:calc(var(--u)*24)}
+.bar{width:calc(var(--u)*8);align-self:stretch;background:linear-gradient(180deg,#f7df93,#c9952f);border-radius:4px}
+</style></head>
+<body><div id="stage"></div>
+<script>
+// ---------------------------------------------------------------- setup
+const P=new URLSearchParams(location.search);
+const W=+P.get('w')||1920, H=+P.get('h')||1080, U=Math.min(W,H)/1080, PORT=H>W, FPS=30;
+document.documentElement.style.setProperty('--u',U+'px');
+const stage=document.getElementById('stage');
+stage.style.width=W+'px'; stage.style.height=H+'px';
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,p)=>a+(b-a)*p;
+const ease=p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+const easeOut=p=>1-Math.pow(1-p,3);
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const NS='http://www.w3.org/2000/svg';
+function el(tag,cls,parent){const e=document.createElement(tag);if(cls)e.className=cls;if(parent)parent.appendChild(e);return e}
+function sv(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+let Z=10;
+
+const CLIPS={
+  c1:{dir:'01_Madrasa',n:486,w:1080,h:1920},
+  c2:{dir:'02_Khanqah',n:172,w:1080,h:1920},
+  c3:{dir:'03_Mazar_Dur_Theke',n:144,w:1920,h:1080},
+  c4:{dir:'04_Mazar_Kobor',n:596,w:1080,h:1920},
+};
+const IMGS={
+  poster:{src:'../images/poster.jpg',w:1110,h:1600},
+  pir1:{src:'../images/pir_01_stage.jpg',w:1448,h:1086},
+  pir2:{src:'../images/pir_02_group.jpg',w:1280,h:960},
+  pir3:{src:'../images/pir_03_night_madrasa.jpg',w:1524,h:2032},
+  pir4:{src:'../images/pir_04_stage_chair.jpg',w:1535,h:1536},
+  crowd:{src:'../images/mahfil_crowd.jpg',w:1080,h:716},
+  pirzada:{src:'../images/pirzada_golam_newaz.jpg',w:960,h:649},
+};
+const pending=[];
+function setSrc(img,src){if(img._src!==src){img._src=src;img.src=src;pending.push(img.decode().catch(()=>{}))}}
+function env(t,o){const fi=o.fi??0.8,fo=o.fo??0.8;if(t<o.in||t>o.out)return 0;return clamp((t-o.in)/fi)*clamp((o.out-t)/fo)}
+
+const layers=[];
+// ---------------------------------------------------------------- media (video clip or still)
+function Media(o){
+  const s=o.clip?CLIPS[o.clip]:IMGS[o.img];
+  const sa=s.w/s.h, ta=W/H;
+  const fit=(PORT?o.fitV:o.fitH)||(Math.abs(Math.log(sa/ta))>0.35?'contain':'cover');
+  const L=el('div','layer media',stage);L.style.zIndex=o.z||(Z++);
+  let bg=null; if(fit==='contain'){bg=el('img','bg',L)}
+  const box=el('div','box'+(fit==='contain'?' framed':''),L);
+  const fg=el('img','fg',box);
+  if(fit==='cover'){Object.assign(box.style,{left:0,top:0,width:W+'px',height:H+'px'});fg.style.objectPosition=(PORT?o.posV:o.posH)||'50% 50%'}
+  else{let bw,bh;if(sa>ta){bw=W;bh=W/sa}else{bh=H;bw=H*sa}
+    Object.assign(box.style,{left:(W-bw)/2+'px',top:(H-bh)/2+'px',width:bw+'px',height:bh+'px'})}
+  const g=el('div','grade '+(o.grade||'warm'),L);
+  const filt={golden:'sepia(.16) saturate(1.2) contrast(1.06) brightness(1.04)',warm:'sepia(.08) saturate(1.12) contrast(1.05) brightness(1.02)',night:'brightness(.62) contrast(1.15) saturate(.5)',dim:'saturate(.95) brightness(.8)'}[o.grade||'warm'];
+  fg.style.filter=filt; if(bg)bg.style.filter=`blur(${36*U}px) brightness(.42) saturate(1.1)`;
+  const kb=(PORT&&o.kbV)||o.kb||[1.03,1.10,50,50,50,50];
+  return {o,update(t){
+    const a=env(t,o);L.style.opacity=a;if(a<=0){L.style.display='none';return}L.style.display='';
+    const p=clamp((t-o.in)/(o.out-o.in)),e=ease(p);
+    const sc=lerp(kb[0],kb[1],e),ox=lerp(kb[2],kb[4],e),oy=lerp(kb[3],kb[5],e);
+    const target=fit==='cover'?fg:box;target.style.transformOrigin=`${ox}% ${oy}%`;target.style.transform=`scale(${sc})`;
+    let src;
+    if(o.clip){const f=Math.round(((o.from||0)+(t-o.in)*(o.speed||1))*FPS);src=`frames/${s.dir}/${String(clamp(f,0,s.n-1)+1).padStart(5,'0')}.jpg`}
+    else src=s.src;
+    setSrc(fg,src);if(bg)setSrc(bg,src);
+  }};
+}
+// ---------------------------------------------------------------- text
+// o.lines: [{h:html,cls:'',d:delay,size}]  o.x,o.y: % ; o.w: width %
+function Text(o){
+  const L=el('div','layer txt',stage);L.style.zIndex=o.z||500;
+  const pos=el('div','pos '+(o.cls||''),L);
+  const x=(PORT&&o.xV!=null)?o.xV:(o.x??50), y=(PORT&&o.yV!=null)?o.yV:(o.y??50);
+  Object.assign(pos.style,{left:x+'%',top:y+'%',width:((PORT?o.wV:o.w)||(PORT?92:84))+'%',textAlign:o.align||'center'});
+  if(o.align==='left'){pos.style.transform='translate(0,-50%)'}
+  const lns=o.lines.map((l,i)=>{const d=el('div','ln '+(l.cls||''),pos);d.innerHTML=l.h;
+    d.style.fontSize=(l.size||48)*U+'px';d.style.lineHeight=l.lh||1.35;if(l.mt)d.style.marginTop=l.mt*U+'px';return{d,delay:l.d??i*(o.stagger??0.35),anim:l.anim||o.anim||'rise'}});
+  return {o,update(t){
+    if(t<o.in-0.01||t>o.out+0.01){L.style.display='none';return}L.style.display='';
+    const outA=clamp((o.out-t)/(o.fo??0.7));
+    for(const l of lns){const p=clamp((t-o.in-l.delay)/(o.dur??1.1)),e=easeOut(p);
+      let tf='',f='';
+      if(l.anim==='rise'){tf=`translateY(${(1-e)*36*U}px)`;f=`blur(${(1-e)*10*U}px)`}
+      else if(l.anim==='zoom'){tf=`scale(${1.14-0.14*e})`;f=`blur(${(1-e)*12*U}px)`}
+      else if(l.anim==='wipe'){l.d.style.clipPath=`inset(-20% ${(1-e)*100}% -20% 0)`}
+      else if(l.anim==='drop'){tf=`translateY(${-(1-e)*30*U}px) scale(${1.06-0.06*e})`}
+      const drift=(o.drift??1)*(t-o.in)*0.9*U;
+      l.d.style.transform=tf+` translateY(${-drift}px)`;l.d.style.filter=f;l.d.style.opacity=(l.anim==='wipe'?1:e)*outA*(p>0?1:0);
+    }
+  }};
+}
+// ---------------------------------------------------------------- photo circle
+function Photo(o){
+  const L=el('div','layer',stage);L.style.zIndex=o.z||480;
+  const d=el('div','photo',L);const r=(PORT?(o.rV||o.r):o.r)*U;
+  const cx=(PORT?o.xV:o.x)/100*W, cy=(PORT?o.yV:o.y)/100*H;
+  Object.assign(d.style,{left:cx-r+'px',top:cy-r+'px',width:2*r+'px',height:2*r+'px'});
+  const inner=[];
+  (o.imgs||[]).forEach(im=>{const s=el('div','',d);Object.assign(s.style,{position:'absolute',inset:0,borderRadius:'50%',backgroundImage:`url(${IMGS[im.k].src})`,backgroundSize:im.size,backgroundPosition:im.pos,backgroundRepeat:'no-repeat',opacity:0});inner.push({s,im})});
+  if(!o.imgs){d.style.background='radial-gradient(circle at 50% 40%,#13604a,#06281d)';
+    d.innerHTML=`<svg viewBox="0 0 100 100" style="width:100%;height:100%"><circle cx="50" cy="38" r="17" fill="#e8c063" opacity=".75"/><path d="M18 92c4-22 18-32 32-32s28 10 32 32z" fill="#e8c063" opacity=".75"/></svg>`}
+  return {o,update(t){const a=env(t,o);L.style.opacity=a;if(a<=0){L.style.display='none';return}L.style.display='';
+    const p=easeOut(clamp((t-o.in)/1.0));d.style.transform=`scale(${0.85+0.15*p})`;
+    inner.forEach(({s,im})=>{s.style.opacity=env(t,{in:im.in,out:im.out,fi:.6,fo:.6})});}};
+}
+// ---------------------------------------------------------------- motion graphics
+function svgRoot(L){const s=sv('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`},L);s.style.position='absolute';s.style.left=0;s.style.top=0;return s}
+function starPath(cx,cy,R){const r=R*0.765;let d='';for(let k=0;k<16;k++){const a=k*Math.PI/8-Math.PI/2,rr=k%2?r:R;d+=(k?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+','+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'}
+function lantern(parent,x,len,sz,ph){
+  const g=sv('g',{},parent);
+  sv('line',{x1:0,y1:0,x2:0,y2:len,stroke:'#c9952f','stroke-width':2*U},g);
+  const b=sv('g',{transform:`translate(0,${len}) scale(${sz*U})`},g);
+  sv('circle',{cx:0,cy:70,r:120,fill:'url(#lglow)'},b);
+  sv('path',{d:'M-14 0 L14 0 L22 18 L-22 18Z',fill:'#d9a540'},b);
+  sv('path',{d:'M-30 18 Q0 4 30 18 L34 26 L-34 26Z',fill:'#e8c063'},b);
+  sv('path',{d:'M-30 26 L30 26 L26 112 L-26 112Z',fill:'url(#lglass)',stroke:'#e8c063','stroke-width':4},b);
+  sv('path',{d:'M0 26 L0 112 M-15 26 L-13 112 M15 26 L13 112',stroke:'#c9952f','stroke-width':2.5,fill:'none'},b);
+  sv('path',{d:'M-30 112 L30 112 L22 126 L-22 126Z',fill:'#e8c063'},b);
+  sv('path',{d:'M-12 126 L12 126 L0 146Z',fill:'#d9a540'},b);
+  return {g,x,ph};
+}
+function commonDefs(svg){
+  const d=sv('defs',{},svg);
+  d.innerHTML=`<radialGradient id="lglow"><stop offset="0" stop-color="#ffd77a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd77a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="lglass" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#fff6c8"/><stop offset=".6" stop-color="#ffc75a"/><stop offset="1" stop-color="#d98a1c"/></radialGradient>
+  <radialGradient id="gbg" cx=".5" cy=".42" r=".8"><stop offset="0" stop-color="#11664a"/><stop offset=".55" stop-color="#073323"/><stop offset="1" stop-color="#020d09"/></radialGradient>
+  <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe7a6" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a6" stop-opacity="0"/></radialGradient>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset=".55" stop-color="#0a1d3d"/><stop offset="1" stop-color="#1a3a5e"/></linearGradient>
+  <radialGradient id="moonglow"><stop offset="0" stop-color="#fff3c8" stop-opacity=".5"/><stop offset="1" stop-color="#fff3c8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3414"/><stop offset=".35" stop-color="#c98d48"/><stop offset=".55" stop-color="#e6b06a"/><stop offset="1" stop-color="#4a2a10"/></linearGradient>
+  <radialGradient id="fire" cx=".5" cy=".8" r=".7"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".45" stop-color="#ff9a2a"/><stop offset="1" stop-color="#d9480f" stop-opacity="0"/></radialGradient>
+  <radialGradient id="warmbg" cx=".5" cy=".7" r=".8"><stop offset="0" stop-color="#4a250c"/><stop offset=".6" stop-color="#1e0f05"/><stop offset="1" stop-color="#080402"/></radialGradient>
+  <linearGradient id="page" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9dbb4"/><stop offset=".9" stop-color="#fbf3dc"/><stop offset="1" stop-color="#d8c59a"/></linearGradient>`;
+  return d;
+}
+function particles(svg,n,seed,col,rmin,rmax,area){const R=rng(seed),ps=[];for(let i=0;i<n;i++){const c=sv('circle',{r:(rmin+R()*(rmax-rmin))*U,fill:col},svg);ps.push({c,x:R()*W,y0:R()*H,v:(12+R()*30)*U,ph:R()*6.28,sw:R()*20*U,area})}return ps}
+function updParticles(ps,lt,amp){for(const p of ps){let y=((p.y0-lt*p.v)%H+H)%H;if(p.area)y=p.area[0]*H+(y/H)*(p.area[1]-p.area[0])*H;p.c.setAttribute('cx',p.x+Math.sin(lt*.6+p.ph)*p.sw);p.c.setAttribute('cy',y);p.c.setAttribute('opacity',(amp??.8)*(.35+.65*Math.abs(Math.sin(lt*1.3+p.ph))))}}
+
+let UID=0;
+function uniq(svg){const u='_'+(UID++);const ids=[...svg.querySelectorAll('[id]')].map(e=>{const i=e.id;e.id=i+u;return i});
+  svg.querySelectorAll('*').forEach(e=>{for(const a of ['fill','mask','stroke','filter']){const v=e.getAttribute(a);if(v&&v.startsWith('url(#')){const i=v.slice(5,-1);if(ids.includes(i))e.setAttribute(a,`url(#${i}${u})`)}}})}
+function MG(o){
+  const L=el('div','layer',stage);L.style.zIndex=o.z||(Z++);
+  const svg=svgRoot(L);commonDefs(svg);const k=o.kind;const st={};
+  if(k==='pattern'){
+    sv('rect',{width:W,height:H,fill:'url(#gbg)'},svg);
+    const pd=sv('pattern',{id:'pt'+Z,width:170*U,height:170*U,patternUnits:'userSpaceOnUse'},svg.querySelector('defs'));
+    const c=85*U;sv('path',{d:starPath(c,c,48*U),fill:'none',stroke:'#e8c063','stroke-width':2*U},pd);
+    sv('path',{d:`M0 ${c}H${c-48*U}M${c+48*U} ${c}H${170*U}M${c} 0V${c-48*U}M${c} ${c+48*U}V${170*U}`,stroke:'#e8c063','stroke-width':1.5*U},pd);
+    sv('circle',{cx:c,cy:c,r:14*U,fill:'none',stroke:'#e8c063','stroke-width':1.5*U},pd);
+    st.pg=sv('g',{opacity:.11},svg);sv('rect',{x:-W,y:-H,width:3*W,height:3*H,fill:`url(#pt${Z})`},st.pg);
+    st.sun=sv('ellipse',{cx:W/2,cy:H*.08,rx:W*.55,ry:H*.6,fill:'url(#sun)'},svg);
+    st.ps=particles(svg,46,7,'#f3d27a',1.2,3.6);
+    if(o.lanterns!==false){st.ls=[];const xs=PORT?[.12,.88]:[.045,.13,.87,.955],lens=PORT?[200,260]:[120,210,210,120];
+      xs.forEach((x,i)=>{st.ls.push(lantern(svg,x*W,lens[i]*U,PORT?1.15:1.0,i*1.7))})}
+  }
+  if(k==='night'){
+    sv('rect',{width:W,height:H,fill:'url(#sky)'},svg);
+    const R=rng(3);st.stars=[];for(let i=0;i<150;i++){st.stars.push({c:sv('circle',{cx:R()*W,cy:R()*H*.72,r:(.6+R()*1.8)*U,fill:'#fff'},svg),ph:R()*6.28,sp:.6+R()*1.8})}
+    const mx=W*(PORT?.72:.78),my=H*(PORT?.14:.2),mr=60*U;
+    sv('circle',{cx:mx,cy:my,r:mr*4,fill:'url(#moonglow)'},svg);
+    const m=sv('mask',{id:'mm'},svg.querySelector('defs'));sv('rect',{width:W,height:H,fill:'#fff'},m);sv('circle',{cx:mx+mr*.45,cy:my-mr*.2,r:mr*.92,fill:'#000'},m);
+    st.moon=sv('circle',{cx:mx,cy:my,r:mr,fill:'#fff3c8',mask:'url(#mm)'},svg);
+    // mosque silhouette
+    const gy=H*(PORT?.78:.86),cx=W/2,s=U*(PORT?1.05:1.2);
+    const mq=sv('g',{fill:'#020711'},svg);
+    sv('rect',{x:0,y:gy,width:W,height:H-gy},mq);
+    sv('rect',{x:cx-260*s,y:gy-150*s,width:520*s,height:150*s},mq);
+    sv('path',{d:`M${cx-150*s} ${gy-150*s} Q${cx-160*s} ${gy-330*s} ${cx} ${gy-370*s} Q${cx+160*s} ${gy-330*s} ${cx+150*s} ${gy-150*s}Z`},mq);
+    sv('rect',{x:cx-4*s,y:gy-420*s,width:8*s,height:55*s},mq);
+    sv('path',{d:`M${cx} ${gy-445*s} a14 14 0 1 0 12 8 a10 10 0 1 1 -12 -8z`},mq);
+    [-1,1].forEach(dir=>{const x=cx+dir*340*s;sv('rect',{x:x-22*s,y:gy-430*s,width:44*s,height:430*s},mq);
+      sv('rect',{x:x-32*s,y:gy-300*s,width:64*s,height:16*s},mq);sv('path',{d:`M${x-26*s} ${gy-430*s} Q${x} ${gy-500*s} ${x+26*s} ${gy-430*s}Z`},mq);
+      sv('rect',{x:x-2*s,y:gy-530*s,width:4*s,height:40*s},mq);
+      sv('path',{d:`M${cx+dir*200*s} ${gy-150*s} Q${cx+dir*200*s} ${gy-230*s} ${cx+dir*250*s} ${gy-240*s} Q${cx+dir*300*s} ${gy-230*s} ${cx+dir*300*s} ${gy-150*s}Z`},mq);});
+    st.win=[];for(let i=-3;i<=3;i++){st.win.push(sv('path',{d:`M${cx+i*62*s-14*s} ${gy-20*s} V${gy-90*s} Q${cx+i*62*s} ${gy-115*s} ${cx+i*62*s+14*s} ${gy-90*s} V${gy-20*s}Z`,fill:'#ffc861',opacity:.8},svg))}
+    sv('rect',{x:0,y:gy-4*U,width:W,height:H,fill:'url(#lglow)',opacity:.25},svg);
+    st.ls=[lantern(svg,W*(PORT?.14:.12),170*U,.9,0),lantern(svg,W*(PORT?.86:.88),230*U,.9,2)];
+    st.ps=particles(svg,24,11,'#ffe2a0',.8,2.2,[.4,.95]);
+  }
+  if(k==='quran'){ // book on rehal, sits over another layer
+    const cx=W/2,cy=H*(PORT?.6:.56),s=U*(PORT?1.25:1.05);
+    st.glow=sv('circle',{cx,cy:cy-40*s,r:380*s,fill:'url(#sun)'},svg);
+    st.rays=sv('g',{opacity:.16},svg);for(let i=0;i<18;i++){const a=i*Math.PI*2/18;sv('path',{d:`M${cx} ${cy-40*s} L${cx+Math.cos(a-.05)*700*s} ${cy-40*s+Math.sin(a-.05)*700*s} L${cx+Math.cos(a+.05)*700*s} ${cy-40*s+Math.sin(a+.05)*700*s}Z`,fill:'#ffe7a6'},st.rays)}
+    const g=sv('g',{transform:`translate(${cx},${cy}) scale(${s})`},svg);
+    sv('path',{d:'M-210 190 L150 -40 L175 -20 L-185 210Z',fill:'#7a4a22',stroke:'#3d2410','stroke-width':3},g);
+    sv('path',{d:'M210 190 L-150 -40 L-175 -20 L185 210Z',fill:'#8d5a2c',stroke:'#3d2410','stroke-width':3},g);
+    sv('path',{d:'M-250 -40 Q-130 -90 0 -55 Q130 -90 250 -40 L250 30 Q130 -20 0 15 Q-130 -20 -250 30Z',fill:'#0f5a40',stroke:'#e8c063','stroke-width':3},g);
+    sv('path',{d:'M-238 -48 Q-120 -100 -2 -62 L-2 8 Q-120 -30 -238 20Z',fill:'url(#page)'},g);
+    sv('path',{d:'M238 -48 Q120 -100 2 -62 L2 8 Q120 -30 238 20Z',fill:'url(#page)'},g);
+    for(let i=0;i<6;i++){const y=-58+i*11;sv('path',{d:`M-215 ${y+4} Q-120 ${y-36} -22 ${y-4}`,stroke:'#8a6a2a','stroke-width':2.2,fill:'none',opacity:.6},g);sv('path',{d:`M215 ${y+4} Q120 ${y-36} 22 ${y-4}`,stroke:'#8a6a2a','stroke-width':2.2,fill:'none',opacity:.6},g)}
+    st.ps=particles(svg,30,21,'#ffe7a6',1,3,[.15,.7]);
+  }
+  if(k==='deg'){
+    sv('rect',{width:W,height:H,fill:'url(#warmbg)'},svg);
+    const cx=W/2,gy=H*(PORT?.72:.86),s=U*(PORT?1.3:1.1);
+    const g=sv('g',{transform:`translate(${cx},${gy}) scale(${s})`},svg);
+    st.fireglow=sv('ellipse',{cx:0,cy:-40,rx:420,ry:200,fill:'url(#fire)',opacity:.55},g);
+    for(let i=-2;i<=2;i++)sv('rect',{x:i*120-55,y:-70,width:110,height:70,fill:'#5b2414',stroke:'#2a0f06','stroke-width':4},g);
+    st.fl=[];for(let i=-3;i<=3;i++){st.fl.push({p:sv('path',{d:'M-28 0 Q-30 -60 0 -120 Q30 -60 28 0Z',fill:'url(#fire)'},g),x:i*52,ph:i*1.7})}
+    sv('path',{d:'M-300 -100 Q-330 -300 -230 -420 L230 -420 Q330 -300 300 -100 Q0 -40 -300 -100Z',fill:'url(#pot)',stroke:'#3a200a','stroke-width':5},g);
+    sv('ellipse',{cx:0,cy:-420,rx:250,ry:44,fill:'#2a1606',stroke:'#e6b06a','stroke-width':10},g);
+    sv('ellipse',{cx:0,cy:-414,rx:228,ry:32,fill:'#a86b2a'},g);
+    sv('path',{d:'M-250 -300 Q-0 -270 250 -300',stroke:'#f0c27e','stroke-width':6,fill:'none',opacity:.6},g);
+    st.steam=[];for(let i=0;i<7;i++){st.steam.push({p:sv('path',{d:'M0 0 C 30 -60 -30 -120 0 -180 C 30 -240 -30 -300 0 -360',stroke:'#fff','stroke-width':16,'stroke-linecap':'round',fill:'none',opacity:0},g),x:-180+i*60,ph:i*.9})}
+    st.ps=particles(svg,26,5,'#ffb347',1.2,3.2,[.3,.9]);
+  }
+  if(k==='stars'){const R=rng(9);st.stars=[];for(let i=0;i<90;i++){st.stars.push({c:sv('circle',{cx:R()*W,cy:R()*H*.45,r:(.6+R()*1.6)*U,fill:'#fff'},svg),ph:R()*6.28,sp:.6+R()*1.8})}L.style.mixBlendMode='screen'}
+  uniq(svg);
+  return {o,update(t){
+    const a=env(t,o);L.style.opacity=a*(o.op??1);if(a<=0){L.style.display='none';return}L.style.display='';
+    const lt=t-o.in;
+    if(st.pg)st.pg.setAttribute('transform',`rotate(${lt*1.2} ${W/2} ${H/2}) scale(${1+lt*.004})`);
+    if(st.sun)st.sun.setAttribute('opacity',.75+.25*Math.sin(lt*.8));
+    if(st.ps)updParticles(st.ps,lt);
+    if(st.ls)st.ls.forEach(l=>l.g.setAttribute('transform',`translate(${l.x},0) rotate(${Math.sin(lt*1.1+l.ph)*3.5})`));
+    if(st.stars)st.stars.forEach(s=>s.c.setAttribute('opacity',.25+.75*Math.abs(Math.sin(lt*s.sp+s.ph))));
+    if(st.win)st.win.forEach((w,i)=>w.setAttribute('opacity',.65+.3*Math.sin(lt*2+i)));
+    if(st.rays)st.rays.setAttribute('transform',`rotate(${lt*4} ${W/2} ${H*(PORT?.6:.56)-40*U})`);
+    if(st.glow)st.glow.setAttribute('opacity',.8+.2*Math.sin(lt*1.5));
+    if(st.fl)st.fl.forEach(f=>{const k=1+.25*Math.sin(lt*9+f.ph)+.12*Math.sin(lt*23+f.ph*2);f.p.setAttribute('transform',`translate(${f.x},-6) scale(${1+.08*Math.sin(lt*7+f.ph)},${k})`)});
+    if(st.fireglow)st.fireglow.setAttribute('opacity',.5+.12*Math.sin(lt*11));
+    if(st.steam)st.steam.forEach(s=>{const c=((lt*.35+s.ph*.17)%1);s.p.setAttribute('transform',`translate(${s.x+Math.sin(lt+s.ph)*14},${-440-c*260}) scale(${.6+c*.6})`);s.p.setAttribute('opacity',(Math.sin(c*Math.PI)*.22).toFixed(3))});
+  }};
+}
+// ---------------------------------------------------------------- timeline
+const A=[]; const add=x=>A.push(x);
+// old (draft) scene boundaries -> new boundaries fitted to the voiceover
+const SCN=[[0,0],[22,24.5],[44,53],[70,85],[98,123],[122,149],[150,180],[181,208],[213.8,247.5],[221.4,256]];
+function remap(t){if(t>=SCN[SCN.length-1][0])return t>500?t:SCN[SCN.length-1][1]+(t-SCN[SCN.length-1][0]);
+  for(let i=0;i<SCN.length-1;i++){const[a,A]=SCN[i],[b,B]=SCN[i+1];if(t<=b)return A+(t-a)*(B-A)/(b-a)}return t}
+function R(o){if(o.in>500)return o;const d0=o.out-o.in;o.in=remap(o.in);o.out=remap(o.out);
+  if(o.speed!=null)o.speed*=d0/(o.out-o.in);if(o.imgs)o.imgs.forEach(im=>{im.in=remap(im.in);im.out=remap(im.out)});return o}
+const M=o=>add(Media(R(o))), T=o=>add(Text(R(o))), G=o=>add(MG(R(o))), PH=o=>add(Photo(R(o)));
+const BRAND='আজিমুশ্বান নূরানী মাহফিল';
+
+// ===== দৃশ্য ১: আধ্যাত্মিক সূচনা (0 - 22)
+G({kind:'pattern',in:0,out:6.6,fi:1.2,fo:1.2,lanterns:false});
+T({in:0.8,out:6.0,y:43,lines:[{h:'بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',cls:'arabic gold',size:PORT?92:118,anim:'zoom'}],cls:'sh'});
+T({in:2.2,out:6.0,y:60,yV:58,lines:[{h:'বিসমিল্লাহির রাহমানির রাহিম',cls:'serif cream',size:44}],cls:'sh'});
+M({clip:'c3',from:0,speed:.4,in:5.6,out:17.8,fi:1.5,grade:'golden',kb:[1.36,1.46,17,32,19,34],fitV:'cover',posV:'28% 50%',kbV:[1.0,1.08,30,50,30,50]});
+T({in:7.4,out:16.8,x:6,xV:6,y:74,yV:72,align:'left',w:70,cls:'sh',stagger:2.0,lines:[
+  {h:'একটি আধ্যাত্মিক ঐতিহ্য...',cls:'serif white',size:54},
+  {h:'একটি দ্বীনি খেদমতের ইতিহাস...',cls:'serif white',size:54},
+  {h:'একটি ভালোবাসা ও স্মৃতির ঠিকানা...',cls:'serif gold',size:54}]});
+M({clip:'c4',from:2.0,speed:.42,in:17.0,out:23.0,fi:1.0,grade:'golden',kb:[1.0,1.1,50,45,50,45]});
+T({in:18.2,out:22.4,y:50,cls:'sh',lines:[{h:'এনায়েতপুর দরবার শরীফ',cls:'serif9 gold',size:PORT?96:112,anim:'zoom'},{h:'কচুয়া, চাঁদপুর',cls:'hind6 cream',size:40,d:.6}]});
+
+// ===== দৃশ্য ২: দাদা হুজুর (22 - 44)
+M({clip:'c4',from:2.6,speed:.34,in:22.4,out:31.4,fi:1.0,grade:'golden',kb:[1.08,1.2,50,55,50,50]});
+M({clip:'c3',from:1.2,speed:.36,in:30.6,out:38.2,fi:1.0,grade:'golden',kb:[1.42,1.34,18,33,17,32],fitV:'cover',posV:'28% 50%'});
+M({clip:'c4',from:6.4,speed:.4,in:37.4,out:44.6,fi:1.0,grade:'golden',kb:[1.05,1.12,50,50,50,50]});
+T({in:24.2,out:36.5,y:PORT?76:74,cls:'sh',stagger:.7,lines:[
+  {h:'<span class="pill green">দাদা হুজুর</span>',cls:'hind6',size:42},
+  {h:'গাউছে জামান',cls:'serif gold',size:54,mt:18},
+  {h:'আল্লামা শাহ্ গফুর আল কাদেরী (রহ.)',cls:'serif9 gold',size:PORT?64:82}]});
+
+// ===== দৃশ্য ৩: ইবাদত ও আধ্যাত্মিকতা (44 - 70)
+M({clip:'c4',from:3.0,speed:.3,in:44.0,out:56.0,fi:1.4,fo:1.4,grade:'night',kb:[1.1,1.2,50,50,50,45]});
+G({kind:'stars',in:44.0,out:56.0,fi:1.5,fo:1.4,op:.9});
+G({kind:'night',in:54.8,out:70.6,fi:1.6,fo:1.0});
+G({kind:'quran',in:57.5,out:70.6,fi:2.0,fo:1.0});
+T({in:46.5,out:69.6,y:PORT?88:89,cls:'sh',lines:[{h:'ইবাদত <span class="white">✦</span> সাধনা <span class="white">✦</span> কোরআনের খেদমত <span class="white">✦</span> মানুষের সেবা',cls:'serif gold',size:PORT?42:56,anim:'wipe'}],dur:5.5,drift:0});
+
+// ===== দৃশ্য ৪: খাবারের ঘটনার বর্ণনা (70 - 98)
+G({kind:'deg',in:70.0,out:86.6,fi:1.2,fo:1.2});
+T({in:72.0,out:85.6,y:PORT?22:20,cls:'sh',stagger:.8,lines:[
+  {h:'বুজুর্গদের স্মৃতিতে সংরক্ষিত',cls:'serif cream',size:PORT?50:56},
+  {h:'কিছু বিস্ময়কর ঘটনা...',cls:'serif9 gold',size:PORT?68:78}]});
+M({img:'crowd',in:85.6,out:98.6,fi:1.2,grade:'warm',kb:[1.18,1.04,55,40,50,50],fitV:'cover',posV:'50% 50%'});
+
+// ===== দৃশ্য ৫: দরবার, খানকাহ ও মাদ্রাসা (98 - 122)
+M({clip:'c2',from:0,speed:.6,in:98.0,out:107.6,fi:1.0,grade:'warm',kb:[1.0,1.08,50,40,50,40]});
+M({clip:'c1',from:0,speed:.55,in:107.0,out:115.0,fi:1.0,grade:'warm',kb:[1.0,1.08,50,40,50,40]});
+M({img:'pir3',in:114.4,out:122.6,fi:1.0,grade:'warm',kb:[1.0,1.08,50,35,50,35]});
+T({in:99.6,out:106.6,x:PORT?50:8,y:PORT?80:76,align:PORT?'center':'left',w:60,cls:'sh',stagger:1.4,lines:[
+  {h:'দরবার শরীফ',cls:'serif9 gold',size:76},{h:'খানকাহ',cls:'serif9 white',size:64}]});
+T({in:108.4,out:121.6,y:PORT?84:83,cls:'sh',lines:[{h:'<span class="orn"></span>দ্বীনি শিক্ষা ও খেদমত<span class="orn"></span>',cls:'serif9 gold',size:PORT?66:80}]});
+
+// ===== দৃশ্য ৬: মূল ঘোষণা (122 - 150)
+M({clip:'c4',from:14.4,speed:.6,in:122.0,out:128.6,fi:1.0,grade:'warm',kb:[1.2,1.0,50,50,50,50]});
+M({img:'crowd',in:128.0,out:131.4,fi:1.0,grade:'warm',kb:[1.3,1.04,50,45,50,50],fitV:'cover'});
+G({kind:'pattern',in:130.8,out:151.0,fi:1.0,fo:1.0});
+M({img:'poster',in:130.8,out:134.8,fi:.8,fo:.8,grade:'warm',kb:[2.1,1.0,50,14,50,40],kbV:[1.9,1.0,50,14,50,40],fitV:'contain',z:300});
+T({in:134.4,out:150.4,y:PORT?46:47,cls:'sh',stagger:.55,lines:[
+  {h:'৭৬<span style="font-size:.5em">তম</span>',cls:'serif9 gold',size:PORT?150:130,anim:'zoom'},
+  {h:BRAND,cls:'serif9 gold',size:PORT?76:96,anim:'zoom'},
+  {h:'<span class="pill blue">১৪ ও ১৫ জানুয়ারি ২০২৭ ইং</span>',cls:'hind',size:PORT?48:56,mt:18},
+  {h:'বৃহস্পতিবার ও শুক্রবার &nbsp;✦&nbsp; ২ দিনব্যাপী',cls:'hind6 cream',size:PORT?38:44,mt:8},
+  {h:'<span class="pill red">স্থান: এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর।</span>',cls:'hind',size:PORT?36:48,mt:14,lh:1.6}]});
+
+// ===== দৃশ্য ৭: অতিথি ও বিশেষ আয়োজন (150 - 181)
+G({kind:'pattern',in:150.4,out:176.6,fi:.6,fo:1.0});
+const guest=(a,b,label,pre,name,sub,photo)=>{
+  const hasP=!!photo;
+  if(hasP)PH(Object.assign({in:a,out:b,x:24,y:50,xV:50,yV:28,r:230,rV:210},photo));
+  T({in:a+.2,out:b,x:hasP&&!PORT?64:50,y:hasP&&PORT?66:50,w:hasP&&!PORT?56:86,wV:92,cls:'sh',stagger:.3,lines:[
+    {h:`<span class="pill green">${label}</span>`,cls:'hind6',size:PORT?38:40},
+    ...(pre?[{h:pre,cls:'hind6 cream',size:30,mt:14}]:[]),
+    {h:name,cls:'serif9 gold',size:PORT?56:66,mt:pre?0:16,lh:1.3},
+    ...(sub?[{h:sub,cls:'hind6 cream',size:PORT?30:32,mt:10}]:[])]});
+};
+guest(150.6,157.4,'সভাপতিত্ব করিবেন','রাহনুমায়ে শরিয়ত, পীরে তরিকত','আলহাজ্ব হযরত মাওঃ আবু নছর মোঃ গোলাম গাউছ আলকাদেরী, আশরাফী (মু.জি.আ.)','গদিনশীন পীর সাহেব, এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর',
+  {imgs:[{k:'pir1',size:'auto 260%',pos:'54% 27%',in:150.6,out:154.3},{k:'pir4',size:'auto 320%',pos:'59% 9%',in:153.7,out:157.4}]});
+guest(157.6,162.6,'প্রধান অতিথি','','ড. আ.ন.ম এহসানুল হক মিলন','মাননীয় মন্ত্রী, শিক্ষা এবং প্রাথমিক ও গণশিক্ষা মন্ত্রণালয়, গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',null);
+guest(162.8,167.8,'উদ্বোধক','','পীরে তরিকত আল্লামা খাজা আরিফুর রহমান তাহেরী, নক্সেবন্দী (মু.জি.আ.)','',null);
+guest(168.0,173.0,'আরজগুজার','','পীরজাদা শাহ্ মোঃ গোলাম নেওয়াজ আলকাদেরী আশরাফী','এম.ফিল. গবেষক, ঢাকা বিশ্ববিদ্যালয়; শাহজাদা, এনায়েতপুর দরবার শরীফ',
+  {imgs:[{k:'pirzada',size:'auto 190%',pos:'48% 18%',in:168.0,out:173.0}]});
+T({in:173.2,out:176.8,y:50,cls:'sh',stagger:.4,lines:[{h:'এছাড়াও উপস্থিত থাকবেন',cls:'hind6 cream',size:40},{h:'দেশবরেণ্য ওলামায়ে কেরাম, পীর-মাশায়েখ<br>ও বিশিষ্ট ব্যক্তিবর্গ',cls:'serif9 gold',size:PORT?56:66,mt:8}]});
+M({clip:'c1',from:1.0,speed:.5,in:176.2,out:181.8,fi:.8,grade:'dim',kb:[1.0,1.06,50,40,50,40]});
+T({in:176.8,out:181.4,y:PORT?70:72,cls:'sh',stagger:.4,lines:[{h:'<span class="pill green">বিশেষ আয়োজন</span>',cls:'hind6',size:40},{h:'হাফেজিয়া মাদ্রাসার হাফেজ ছাত্রদের<br>পাগড়ি প্রদান',cls:'serif9 gold',size:PORT?56:68,mt:14}]});
+
+// ===== দৃশ্য ৮: সমাপ্তি ও দাওয়াত (181 - 213)
+M({clip:'c3',from:.4,speed:.5,in:181.4,out:185.6,fi:.8,grade:'golden',kb:[1.36,1.44,17,32,18,33],fitV:'cover',posV:'28% 50%'});
+M({clip:'c4',from:2.4,speed:.5,in:185.0,out:189.4,fi:.8,grade:'golden',kb:[1.04,1.12,50,50,50,50]});
+M({clip:'c2',from:3.2,speed:.5,in:188.8,out:193.2,fi:.8,grade:'golden',kb:[1.0,1.08,50,50,50,50]});
+M({clip:'c1',from:0.3,speed:.5,in:192.6,out:196.8,fi:.8,grade:'golden',kb:[1.0,1.08,50,40,50,40]});
+M({clip:'c4',from:15.8,speed:.5,in:196.2,out:200.4,fi:.8,grade:'golden',kb:[1.12,1.0,50,50,50,50]});
+T({in:182.2,out:186.4,y:PORT?78:80,cls:'sh',lines:[{h:'আপনি আসুন...',cls:'serif9 gold',size:PORT?72:86}]});
+T({in:186.8,out:191.4,y:PORT?78:80,cls:'sh',lines:[{h:'আপনার পরিবারকে সঙ্গে আনুন...',cls:'serif9 gold',size:PORT?64:80}]});
+T({in:191.8,out:196.4,y:PORT?78:80,cls:'sh',lines:[{h:'অন্যদেরও দাওয়াত দিন।',cls:'serif9 gold',size:PORT?72:86}]});
+G({kind:'pattern',in:199.8,out:207.6,fi:.8,fo:.8});
+const INVITE_IN=200.2;
+T({in:INVITE_IN,out:207.2,y:PORT?50:49,cls:'sh',stagger:.35,lines:[
+  {h:'৭৬তম '+BRAND,cls:'serif9 gold',size:PORT?66:84,anim:'zoom'},
+  {h:'<span class="orn"></span>',size:20},
+  {h:'১৪ ও ১৫ জানুয়ারি ২০২৭',cls:'hind white',size:PORT?60:66},
+  {h:'বৃহস্পতিবার ও শুক্রবার',cls:'hind6 cream',size:PORT?42:46},
+  {h:'এনায়েতপুর দরবার শরীফ',cls:'serif9 gold',size:PORT?60:70,mt:16},
+  {h:'কচুয়া, চাঁদপুর।',cls:'hind6 cream',size:PORT?42:46},
+  {h:'<span class="pill green">পরিবার-পরিজনসহ সবাইকে আন্তরিক দাওয়াত</span>',cls:'hind6',size:PORT?38:42,mt:26}]});
+M({img:'poster',in:207.0,out:214.2,fi:.8,fo:.8,grade:'warm',kb:[1.0,1.025,50,50,50,50]});
+
+// ===== দৃশ্য ৯: ব্যক্তিগত দাওয়াত (214 - 221)
+G({kind:'pattern',in:213.8,out:221.0,fi:.8,fo:1.4});
+T({in:214.6,out:220.6,x:50,y:50,w:90,cls:'sh',stagger:.8,fo:1.4,lines:[
+  {h:'আমি তরিকুল ইসলাম<br>মাহফিলে থাকছি,',cls:'serif9 white',size:PORT?64:72},
+  {h:'আপনি থাকছেন তো?',cls:'serif9 gold',size:PORT?78:92,anim:'zoom',mt:10}]});
+const END=256;
+
+// thumbnail (render at t=1000)
+G({kind:'pattern',in:999,out:1001,fi:.001,fo:.001,lanterns:true});
+M({clip:'c3',from:2.4,speed:0,in:999,out:1001,fi:.001,fo:.001,grade:'golden',kb:[1.4,1.4,17,32,17,32],fitV:'cover',posV:'28% 50%'});
+T({in:999,out:1001,y:PORT?60:56,dur:.001,fo:.001,drift:0,cls:'sh',stagger:0,lines:[
+  {h:'৭৬তম',cls:'serif9 gold',size:PORT?110:120},
+  {h:BRAND,cls:'serif9 gold',size:PORT?86:104},
+  {h:'<span class="pill blue">১৪ ও ১৫ জানুয়ারি ২০২৭</span>',cls:'hind',size:PORT?54:60,mt:12},
+  {h:'<span class="pill red">এনায়েতপুর দরবার শরীফ, কচুয়া, চাঁদপুর</span>',cls:'hind',size:PORT?40:48,mt:14,lh:1.6}]});
+
+el('div','vig',stage);
+window.END=END;window.INVITE_T=remap(INVITE_IN)+4.5;
+window.renderAt=async t=>{pending.length=0;for(const l of A)l.update(t);await Promise.all(pending);};
+</script></body></html>
