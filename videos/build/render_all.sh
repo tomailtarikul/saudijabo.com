@@ -1,6 +1,6 @@
 #!/bin/bash
 # render_all.sh W H NAME : renders in 4 parallel chunks then concatenates
-W=$1; H=$2; N=$3; END=256; K=4
+W=$1; H=$2; N=$3; END=$(python3 -c "import json;print(json.load(open('out/timing.json'))['END'])"); K=4
 cd "$(dirname "$0")"
 for i in $(seq 0 $((K-1))); do
   s=$(python3 -c "print($END*$i/$K)"); e=$(python3 -c "print($END*($i+1)/$K)")
